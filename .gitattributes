@@ -1,0 +1,20 @@
+# 默认按文本处理，便于正常的 diff / 换行统一
+* text=auto
+
+# Windows 批处理必须原样保存 CRLF 字节，因此关闭换行转换 (-text)：
+#   * cmd.exe 解析 LF-only 的 .bat 时，会在 if (...) 代码块处报语法错误，
+#     表现为双击后窗口一闪而过；
+#   * 若用 "text eol=crlf"，仓库里实际存的是 LF，只有 git checkout 时才
+#     转成 CRLF —— 于是从 GitHub 下载 ZIP / raw 拿到的仍是 LF，照样会坏。
+# 关闭转换后，仓库里就是 CRLF 本身，clone / ZIP / raw 三种拿法都对。
+# 代价：提交前请确认 .bat 仍是 CRLF（VS Code 右下角可看）。
+*.bat -text
+*.cmd -text
+
+# Shell 脚本必须用 LF，否则部分环境报 "bad interpreter"
+*.sh text eol=lf
+
+# 图片按二进制处理
+*.png binary
+*.jpg binary
+*.ico binary

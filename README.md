@@ -1,6 +1,6 @@
 # 图书管理系统（纯 Java 实现）
 
-> 作者：**Ruitao Jiang** · 仓库：<https://github.com/ruitaojiang/library-system> · 版本：v1.0.0
+> 作者：**Ruitao Jiang** · 仓库：<https://github.com/ruitaojiang/library-system> · 版本：v1.0.1
 
 一套完整、可直接运行的图书管理示例系统：**零第三方依赖**，只用 JDK 标准库，JDK 17+ 环境下 `javac` 一条命令即可编译运行，Windows / Linux / macOS 通用。
 
@@ -17,7 +17,7 @@
 | --- | --- |
 | JDK | 17 或更高（项目使用了文本块与 switch 表达式） |
 | 第三方库 | 无（HTTP 服务用 JDK 自带 `com.sun.net.httpserver`，持久化用纯文本文件） |
-| 操作系统 | Windows / Linux / macOS 均可 |
+| 操作系统 | Windows / Linux / macOS 均可（Windows 请用 `run.bat`） |
 
 ## 二、快速开始
 
@@ -27,10 +27,14 @@
 ./run.sh web              # Web 界面，浏览器打开 http://localhost:8080
 ./run.sh web --port 9000  # 指定端口
 
-# Windows
+# Windows（双击或在 cmd 中执行）
 run.bat
 run.bat web
+run.bat web --port 9000
 ```
+
+> Windows 上请用 `run.bat`，不要用 `run.sh`；反过来 Linux / macOS 用 `run.sh`。
+> `run.bat` 会优先使用 `JAVA_HOME`，找不到时再用 `PATH` 里的 `javac`。
 
 也可以手动编译运行（脚本内部做的就是这件事）：
 
@@ -98,6 +102,7 @@ library-system/
 │   ├── Main.java                    # 入口：解析参数，选择 CLI 或 Web
 │   ├── AppInfo.java                 # 版本 / 作者 / 仓库地址（单一数据源）
 │   ├── common/                      # 通用基础能力（与业务无关）
+│   │   ├── ConsoleIo.java           # 控制台编码适配（Windows GBK / UTF-8 对齐）
 │   │   ├── BusinessException.java   # 业务异常
 │   │   ├── TextCodec.java           # 行式数据转义/反转义 + 表单参数解析
 │   │   ├── FileStore.java           # 文件读写（临时文件 + 原子替换）
@@ -196,11 +201,28 @@ curl -X POST http://localhost:8080/api/borrow \
 
 ## 八、常见问题
 
-**Windows 控制台中文乱码？**
-`run.bat` 已执行 `chcp 65001` 并设置 `-Dfile.encoding=UTF-8`。如果用 `cmd` 手动运行，请先执行 `chcp 65001`；或改用 Windows Terminal / PowerShell。
+**Windows 上双击 `run.bat` 窗口一闪就没了 / 报「命令语法不正确」？**
+这类现象几乎都不是 Java 的问题，而是 `.bat` 文件本身被改坏了，v1.0.1 已修复并加了防护：
+
+| 根因 | 表现 | 处理 |
+| --- | --- | --- |
+| 文件存成了 LF 行尾 | cmd 解析 `if (...)` 括号块报语法错误，窗口瞬间关闭 | 仓库用 `.gitattributes` 把 `*.bat` 锁定为 CRLF；本地编辑器（VS Code 右下角）确认是 `CRLF` |
+| 文件里含中文（非 ASCII） | cmd 按控制台代码页（简中为 936）解析，UTF-8 中文字节会「吃掉」后面的括号或换行，同样报语法错 | `run.bat` 现在**全文件纯 ASCII**，中文提示都改成了英文；后续改脚本请继续只用英文 |
+| 项目路径含空格或中文 | 交给 `javac` 的源码清单路径未加引号，编译失败 | 源码清单现在每行都是**带引号的绝对路径**，且反斜杠已转成正斜杠（javac 会转义引号内的 `\`） |
+| 只装了 JRE | 找不到 `javac` | 装 JDK 17+，或把 `JAVA_HOME` 指向 JDK 根目录 |
+
+脚本现在无论成功还是失败都会 `pause`，错误信息会留在窗口里，不再一闪而过。
+
+**Windows 控制台中文乱码 / 输入中文没反应？**
+不需要再执行 `chcp`，也不再依赖 `-Dfile.encoding`。程序启动时会自行探测控制台真实编码（`sun.stdout.encoding` → `native.encoding` → 系统默认），
+把标准输入输出重新按该编码包装（见 `src/com/library/common/ConsoleIo.java`），
+所以无论控制台是 GBK（简中默认）还是 `chcp 65001` 之后的 UTF-8，中文显示与输入都能对齐。
+
+**Linux / macOS 下报 `bad interpreter` 或权限不足？**
+`chmod +x run.sh` 即可；仓库已把 `run.sh` 记为 `100755`，`.gitattributes` 锁定 `*.sh` 为 LF 行尾。
 
 **端口被占用？**
-换端口启动：`./run.sh web --port 9000`。
+换端口启动：`./run.sh web --port 9000`（Windows 为 `run.bat web --port 9000`）。
 
 **数据想放到别处？**
 `./run.sh --data /path/to/data`，或启动时设置系统属性 `-Dlibrary.data=/path/to/data`。
@@ -209,19 +231,34 @@ curl -X POST http://localhost:8080/api/borrow \
 Web 模式适合局域网内多人使用（服务默认监听所有网卡，通过 `http://本机IP:8080` 访问）。
 当前存储是基于文件的单机实现，若需要真正的多机部署，可把 `repository` 层替换成数据库实现，`service` 层与界面层无需改动。
 
-## 九、作者
+## 九、更新日志
+
+**v1.0.1 — 修复 Windows 下启动失败**
+
+- `run.bat` 重写：纯 ASCII、CRLF 行尾，修正 cmd 解析括号块报「命令语法不正确」后窗口秒关的问题；失败与正常结束都会 `pause`。
+- 源码清单改为「带引号的绝对路径 + 正斜杠」，支持项目放在含空格或中文的目录（并规避 javac `@argfile` 对引号内 `\` 的转义）。
+- 同时支持 `JAVA_HOME` 与 `PATH` 两种 JDK 定位方式，并区分「只装了 JRE」的情况给出明确提示。
+- 新增 `common/ConsoleIo.java`：按控制台真实编码包装标准输入输出，不再依赖 `chcp 65001` 与 `-Dfile.encoding`，中文输入不乱码。
+- 新增 `.gitattributes`，从仓库层面锁定 `*.bat` 为 CRLF、`*.sh` 为 LF，避免行尾再次被改坏。
+- `run.sh` 同步支持 `JAVA_HOME`，源码清单同样加引号以兼容特殊目录名。
+
+**v1.0.0 — 首个版本**
+
+- CLI + Web 双界面，图书 / 读者 / 借阅 / 统计四大模块，零第三方依赖。
+
+## 十、作者
 
 | 项目 | 信息 |
 | --- | --- |
 | 作者 | Ruitao Jiang |
 | 仓库 | <https://github.com/ruitaojiang/library-system> |
-| 版本 | v1.0.0 |
+| 版本 | v1.0.1 |
 
 版本、作者与仓库地址集中定义在 `src/com/library/AppInfo.java`，CLI 启动横幅、`--version`、`--help`、Web 服务启动日志与页面页脚都引用同一份常量，改一处即可全局生效。
 
 ```
 $ ./run.sh --version
-图书管理系统 v1.0.0
+图书管理系统 v1.0.1
 作者：Ruitao Jiang
 仓库：https://github.com/ruitaojiang/library-system
 ```

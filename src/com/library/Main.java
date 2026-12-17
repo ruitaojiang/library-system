@@ -2,6 +2,7 @@ package com.library;
 
 import com.library.cli.LibraryCLI;
 import com.library.common.BusinessException;
+import com.library.common.ConsoleIo;
 import com.library.service.AppContext;
 import com.library.web.WebServer;
 
@@ -26,6 +27,10 @@ public final class Main {
     }
 
     public static void main(String[] args) {
+        // 先对齐控制台编码（中文 Windows 下控制台多为 GBK，而 JDK 18+ 默认 UTF-8），
+        // 否则菜单与中文输入都会乱码，看起来就像"启动失败"
+        ConsoleIo.install();
+
         String mode = "cli";
         int port = 8080;
         boolean withDemoData = true;

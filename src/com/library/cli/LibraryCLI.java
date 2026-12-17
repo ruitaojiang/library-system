@@ -2,6 +2,7 @@ package com.library.cli;
 
 import com.library.AppInfo;
 import com.library.common.BusinessException;
+import com.library.common.ConsoleIo;
 import com.library.model.Book;
 import com.library.model.BorrowRecord;
 import com.library.model.Reader;
@@ -17,7 +18,6 @@ import com.library.service.StatsService;
 
 import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -45,7 +45,7 @@ public class LibraryCLI {
         this.readerService = context.getReaderService();
         this.borrowService = context.getBorrowService();
         this.statsService = context.getStatsService();
-        this.input = new BufferedReader(new InputStreamReader(System.in));
+        this.input = ConsoleIo.reader();
     }
 
     // ==================================================================
