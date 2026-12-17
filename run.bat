@@ -19,7 +19,7 @@ rem  cmd.exe parses .bat files using the current console code page:
 rem  non-ASCII text (e.g. Chinese) or LF-only endings make cmd
 rem  mis-parse the parenthesised blocks below, and the window closes
 rem  at once with a syntax error. The .gitattributes file in this
-rem  repo pins "*.bat text eol=crlf" to protect the line endings.
+rem  repo stores *.bat with CRLF verbatim to protect that.
 rem ============================================================
 
 rem --- pick the JDK: JAVA_HOME first, then PATH ---
@@ -43,16 +43,30 @@ if errorlevel 1 (
 )
 
 rem --- compile ---
-rem The source list needs quoted paths, because the project may live under
-rem a folder whose name contains spaces or non-ASCII characters. The
-rem backslashes are rewritten to forward slashes on purpose: javac's
-rem @argfile parser treats a backslash inside quotes as an escape
-rem character, so "C:\a\b\Main.java" would arrive as C:abMain.java.
-rem Windows accepts forward slashes in paths, so this stays valid.
+rem The source list is kept plain ASCII on purpose. Three traps are
+rem avoided at once:
+rem
+rem  1. Paths are relative to this folder, so the list never contains
+rem     the project folder name. If that name is Chinese, cmd would
+rem     write it in the console code page (e.g. GBK) while javac 18+
+rem     reads @argfiles as UTF-8, and the paths would be garbled.
+rem  2. Every entry is quoted, and quoted entries have their backslashes
+rem     turned into forward slashes. javac's @argfile parser treats a
+rem     backslash inside quotes as an escape character, so
+rem     "src\com\library\Main.java" would be read as srccomlibraryMain.java
+rem     and javac would report a missing file. Windows accepts forward
+rem     slashes, so "src/com/library/Main.java" is both safe and valid.
+rem
+rem Note: delayed expansion is enabled, so a path containing "!" is not
+rem supported. That is a cmd limitation, not a Java one.
+set "ROOT=%CD%"
+if "%ROOT:~-1%"=="\" set "ROOT=%ROOT:~0,-1%"
+
 if not exist "out" mkdir "out"
 echo [1/2] Compiling sources...
 ( for /r "src" %%f in (*.java) do (
     set "one=%%f"
+    set "one=!one:*%ROOT%\=!"
     echo "!one:\=/!"
 ) ) > "sources.txt"
 
@@ -61,7 +75,6 @@ if errorlevel 1 (
     del "sources.txt" >nul 2>nul
     echo.
     echo [ERROR] Compilation failed, see the messages above.
-    echo.
     echo         Most common causes: a JDK older than 17, or a source
     echo         file with a syntax error. Fix it and run again.
     echo.
